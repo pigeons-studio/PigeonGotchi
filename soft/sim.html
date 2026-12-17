@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>SIM ESP (interne)</title>
+<link rel="stylesheet" href="/kit/pigeons-da.css"></head>
+<body style="background:#000;margin:0;padding:16px">
+<canvas id="sim" width="240" height="135" style="width:960px;max-width:100%;height:auto;image-rendering:pixelated;border:2px dashed #333;display:block"></canvas>
+<script src="/kit/pigeons-da.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let lastStatus = null, simAps = [], lastMg = -1;
+const PWN_GLYPHS = {
+    cercle: ["#..#..##", "##.##..#", "....#...", "#..##.##", "#...#.##", "##.##..#", "##.#..##", "##.#...#"],
+    pigeon: ["#..#..##", "##.##.##", "......#.", "#..#..#.", "#..#..#.", "##.##.##", "##.##.##", "##.##.##"],
+    studio: [".#.##.#.", "##....##", "...#....", "##....#.", ".#.##.#.", "##....##", "##.#..##", "#..##.##"]
+};
+function drawGlyphJS(g, rg, x, y, s, col) { g.fillStyle = col; for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) if (rg[rr][cc] === '#') g.fillRect(x + cc * s, y + rr * s, s, s); }
+function drawSigJS(g, x, y, s) { drawGlyphJS(g, PWN_GLYPHS.cercle, x, y, s, SIM.g); drawGlyphJS(g, PWN_GLYPHS.pigeon, x + 9 * s, y, s, SIM.o); drawGlyphJS(g, PWN_GLYPHS.studio, x + 18 * s, y, s, SIM.o); }
+// ---------------- SIMULATION de l'ecran ESP (miroir 240x135) ----------------
+const SIM = { w:'#ffffff', c:'#72dec2', o:'#ffb545', g:'#7a7a7a', k:'#000000', off:'#294566' };
+function simInit() {
+  const cv = $('sim');
+  if (!cv) return setInterval(() => {}, 1e6);
+  const g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  function T(s, x, y, px, col) { g.fillStyle = col; g.font = `bold ${px}px "Pigeons5x7", ui-monospace, monospace`; g.fillText(s, x, y + px - 2); }
+  function bar(x, y, w, v, col) { // barre segmentee comme le firmware
+    const segs = 14, sw = Math.floor((w - (segs - 1)) / segs);
+    for (let i = 0; i < segs; i++) { g.fillStyle = ((i + 0.5) / segs <= v) ? col : SIM.off; g.fillRect(x + i * (sw + 1), y, sw, 6); }
+  }
+  function pigeon(g, mood, closed) {
+    const ox = 16, oy = 30;
+    const happy = mood === 'excited' || mood === 'happy';
+    const dy = mood === 'bored' ? 5 : 0;
+    g.fillStyle = SIM.o;
+    // queue
+    g.beginPath(); g.moveTo(ox + 4, oy + 40); g.lineTo(ox + 26, oy + 34); g.lineTo(ox + 24, oy + 52); g.fill();
+    // corps
+    g.beginPath(); g.roundRect(ox + 18, oy + 30 + dy / 2, 50, 34, 14); g.fill();
+    // aile
+    g.strokeStyle = '#7A4A10'; g.lineWidth = 1.5;
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(ox + 26 + i * 4, oy + 38 + dy / 2); g.lineTo(ox + 40 + i * 6, oy + 52 + dy / 2); g.stroke(); }
+    // cou + tete
+    g.fillRect(ox + 54, oy + 22 + dy, 12, 16);
+    g.beginPath(); g.arc(ox + 66, oy + 20 + dy, 12, 0, 7); g.fill();
+    // crete
+    g.strokeStyle = happy ? SIM.c : '#7A4A10'; g.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(ox + 60 + i * 5, oy + 9 + dy); g.lineTo(ox + 62 + i * 5, oy + 4 + dy); g.stroke(); }
+    // bec
+    g.fillStyle = SIM.w;
+    g.beginPath(); g.moveTo(ox + 76, oy + 17 + dy); g.lineTo(ox + 88, oy + 21 + dy); g.lineTo(ox + 76, oy + 25 + dy); g.fill();
+    // oeil
+    if (closed || mood === 'sleepy') { g.fillStyle = SIM.k; g.fillRect(ox + 64, oy + 18 + dy, 7, 2); }
+    else { g.fillStyle = SIM.k; g.fillRect(ox + 65, oy + 16 + dy, 4, 4); }
+    // pattes + ground
+    g.strokeStyle = SIM.g; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(ox + 38, oy + 64); g.lineTo(ox + 38, oy + 80); g.moveTo(ox + 50, oy + 64); g.lineTo(ox + 50, oy + 80); g.stroke();
+    g.strokeStyle = SIM.off;
+    g.beginPath(); g.moveTo(ox, oy + 82); g.lineTo(ox + 92, oy + 82); g.stroke();
+    if (mood === 'sleepy') T('zZz', ox + 68, oy + 2, 9, SIM.g);
+    if (mood === 'excited' && !closed) T('!', ox + 76, oy - 4, 14, SIM.c);
+  }
+  setInterval(() => {
+    const s = lastStatus;
+    g.fillStyle = SIM.k; g.fillRect(0, 0, 240, 135);
+    if (!s) { T('SIM HORS LIGNE', 66, 60, 10, SIM.g); return; }
+    const pg = s.pg | 0;
+    const hint = `${(pg + 1)}/4 B1>B2<B`;
+    if (pg === 0) {
+      // bandeau haut + XP
+      T('PWN-01', 4, 3, 9, SIM.w);
+      T(`LVL ${s.lvl}`, 236 - hint.length * 5 - 30, 3, 9, SIM.w);
+      const prog = s.need ? Math.min(1, (s.xp - (s.base || 0)) / s.need) : 0;
+      g.fillStyle = SIM.off; g.fillRect(4, 22, 232, 2);
+      if (prog > 0) { g.fillStyle = SIM.c; g.fillRect(4, 22, prog * 232, 2); }
+      const closed = (Date.now() % 3400) < 150;
+      pigeon(g, s.mood, closed);
+      // colonne droite
+      T(`NETS ${s.seen}`, 112, 34, 9, SIM.w);
+      if (s.rssi > -120) T(`RSSI ${s.rssi} dBm`, 112, 54, 9, '#a3a3a3');
+      const mc = s.mood === 'bored' ? SIM.o : (s.mood === 'excited' || s.mood === 'happy') ? SIM.c : SIM.g;
+      T(s.mood === 'excited' ? 'excited!' : s.mood === 'bored' ? 'bored...' : s.mood, 112, 74, 9, mc);
+      let line = (s.line || '').toUpperCase();
+      if (line.length > 21) line = line.slice(0, 20) + '..';
+      T(line, 112, 98, 9, s.mood === 'excited' ? SIM.c : SIM.o);
+      drawSigJS(g, 4, 116, 2);
+      T('PIGEONS//STUDIO', 60, 118, 7, SIM.g);
+    } else if (pg === 1) {
+      T('SCAN WIFI', 6, 4, 9, SIM.w);
+      T(hint, 170, 5, 7, SIM.g);
+      const list = [...simAps].sort((a, b) => b.r - a.r).slice(0, 4);
+      if (!list.length) T('NO SCAN YET', 6, 30, 9, SIM.g);
+      list.forEach((ap, i) => {
+        const y = 24 + i * 26;
+        T(((ap.s || '(CACHE)').toUpperCase()).slice(0, 17), 4, y, 9, SIM.w);
+        bar(118, y + 4, 82, Math.max(0, Math.min(1, (ap.r + 95) / 63)), ap.r > -55 ? SIM.c : ap.r > -75 ? SIM.w : SIM.g);
+        T(`${ap.r}`, 206, y + 4, 7, SIM.g);
+      });
+    } else if (pg === 2) {
+      T('CAPTURE AIR', 6, 4, 9, SIM.w);
+      T(hint, 170, 5, 7, SIM.g);
+      const cells = [['MGMT', s.mg || 0, SIM.w], ['DATA', s.dt || 0, SIM.w], ['CTRL/MISC', '-', SIM.g], ['HANDSHAKE EAPOL', s.ep || 0, SIM.o]];
+      cells.forEach(([lbl, v, col], i) => {
+        const x = (i % 2) * 118 + 4, y = ((i > 1) ? 78 : 26);
+        T(lbl, x, y, 9, i === 3 ? SIM.o : SIM.g);
+        T(`${v}`, x, y + 16, 12, col);
+      });
+      if (lastMg >= 0 && s.mg > lastMg) { g.fillStyle = SIM.c; g.beginPath(); g.arc(232, 8, 4, 0, 7); g.fill(); }
+      lastMg = s.mg || 0;
+      T('# PROMISC MODE #', 4, 122, 7, SIM.g);
+    } else {
+      T('ETAT CREATURE', 6, 4, 9, SIM.w);
+      T(hint, 170, 5, 7, SIM.g);
+      const base = s.base || 0;
+      T(`LVL ${s.lvl}   XP ${s.xp - base}/${s.need}`, 4, 26, 9, SIM.w);
+      const prog = s.need ? Math.min(1, (s.xp - base) / s.need) : 0;
+      g.fillStyle = SIM.off; g.fillRect(4, 42, 232, 8);
+      g.fillStyle = SIM.c; g.fillRect(4, 42, prog * 232, 8);
+      T(`NETS ${s.seen}   RSSI ${s.rssi}`, 4, 58, 9, '#a3a3a3');
+      const h = Math.floor(s.up / 3600), m = Math.floor((s.up % 3600) / 60);
+      T(`UP ${h}h${String(m).padStart(2, '0')}m`, 4, 78, 9, SIM.w);
+      T(s.mood === 'excited' ? 'excited!' : s.mood, 120, 78, 9, s.mood === 'bored' ? SIM.o : SIM.w);
+      const fw = ('# PIGEONS STUDIO #').length * 7;
+      T('# PIGEONS STUDIO #', (240 - fw) / 2, 108, 9, SIM.o);
+    }
+  }, 350);
+}
+simInit();
+setInterval(async () => { try { const d = await (await fetch('/status')).json(); if (d.status) lastStatus = d.status; } catch (e) {} }, 2000);
+setInterval(async () => { try { const d = await (await fetch('/aps')).json(); if (d.aps && d.aps.aps) simAps = d.aps.aps; } catch (e) {} }, 6000);
+</script></body></html>

@@ -1,0 +1,21 @@
+# builds PlatformIO
+.pio/
+build/
+
+# Python
+__pycache__/
+*.pyc
+
+# exports captures & journaux (données réseau personnelles, lourdes)
+*.pcap
+*.log
+server_trace.log
+server_error.log
+
+# outils non versionnés (voir README pour les sources de téléchargement)
+wordlists/
+hashcat/
+backup/
+
+# vestiges
+_chunk.cpp

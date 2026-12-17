@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIGEONGOTCHI // PIGEONS STUDIO</title>
+<link rel="icon" href="/pwnagotchi.ico">
+<link rel="stylesheet" href="/kit/pigeons-da.css">
+<style>
+  body { overflow-x: hidden; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 18px 16px 90px; }
+  .grille { padding: 12px; border-left: 2px dashed var(--line); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .stat { border: 1.5px dashed #333; padding: 8px 10px 10px; background: var(--k); }
+  .stat canvas { margin-top: 6px; display: block; }
+  .rowline { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  table { border-collapse: collapse; width: 100%; font-family: 'Pigeons5x7', ui-monospace, Consolas, monospace; font-size: 11px; }
+  th { color: var(--g); text-align: left; padding: 6px 8px; border-bottom: 2px dashed var(--line); font-weight: normal; letter-spacing: 1px; }
+  td { padding: 5px 8px; border-bottom: 1.5px dashed #1d1d1d; color: var(--w); vertical-align: middle; }
+  tr:hover td { background: #0c0c0c; }
+  .dim { color: var(--g); }
+  .sig-cell canvas { display: block; }
+  #logbox { font-family: 'Pigeons5x7', ui-monospace, monospace; font-size: 10px; color: var(--gl); height: 130px; overflow-y: auto; white-space: pre-wrap; border-top: 2px dashed var(--line); margin-top: 6px; padding-top: 6px; }
+  .hint { font-family: 'Pigeons5x7', ui-monospace, monospace; font-size: 10px; color: var(--g); letter-spacing: 1px; line-height: 1.7; }
+  #phrasebox { border-left: 2px dashed var(--o); padding: 8px 12px; margin: 14px 0; min-height: 30px; }
+  #msg { font-family: 'Pigeons5x7', ui-monospace, monospace; font-size: 11px; color: var(--k); background: var(--c); padding: 6px 10px; margin-top: 10px; display: inline-block; opacity: 0; transition: opacity .4s; max-width: 96%; }
+  #msg.o { background: var(--o); }
+  .counters { display: flex; gap: 22px; flex-wrap: wrap; font-family: 'Pigeons5x7', ui-monospace, monospace; margin: 8px 0; }
+  .counters b { color: var(--w); font-size: 15px; }
+  .counters .ep b { color: var(--o); }
+</style>
+</head>
+<body class="pigeon-cursor">
+<div class="wrap">
+
+  <canvas class="tx" data-s="{oiseau} PIGEONGOTCHI" data-p="3"></canvas>
+  <div style="height:6px"></div>
+  <canvas class="tx" data-s="#CREATURE WIFI // PIGEONS STUDIO//" data-c="g"></canvas>
+  <div style="height:14px"></div>
+
+  <div class="rowline">
+    <button id="bScan" title="{signal} = SIGNAL — force un scan WiFi sur la carte (la créature gagne de l'XP a chaque nouveau reseaux)") data-l="{signal} SCANNER"></button>
+    <button class="mini" id="p0" title="{oiseau} = OISEAU — affiche la page CREATURE sur l'ecran de la carte" data-l="{oiseau} POG"></button>
+    <button class="mini" id="p1" title="{groupe} = GROUPE — affiche la page LISTE des acces WiFi sur la carte" data-l="{groupe} LISTE"></button>
+    <button class="mini" id="p2" title="{vibration} = VIBRATION — affiche la page CAPTURE AIR sur la carte" data-l="{vibration} AIR"></button>
+    <button class="mini" id="p3" title="{double} = DOUBLE — affiche la page ETAT sur la carte" data-l="{double} ETAT"></button>
+    <button id="bSave" title="{E04D} je le porte en moi — sauvegarde la progression de la creature (elle la fait deja auto, ceci force l'ecriture)" data-l="{E04D} SAUVER"></button>
+    <button id="bPing" title="{E11D} echo — test de liaison carte<->PC" data-l="{E11D} PING"></button>
+    <button id="bBruit" class="o" title="{bourdon} = BOURDON — spam d'AP poetiques + noms BLE qui défilent. A toi de l'allumer et de l'eteindre !" data-l="{bourdon} BRUIT"></button>
+    <button id="bReset" class="danger" title="{nouveau} = NOUVEAU — remet la creature a zero (XP, niveau, reseaux). IRREVERSIBLE." data-l="{nouveau} RESET"></button>
+  </div>
+  <div class="hint"># TOUS CES BOUTONS ENVOIENT UNE COMMANDE A LA CARTE (USB) — la reponse s'affiche ici et dans le JOURNAL. POG/LISTE/AIR/ETAT changent la PAGE affichee sur l'ecran de l'ESP ; les 2 boutons physiques de la carte font pareil. #</div>
+  <div id="msg"></div>
+
+  <div style="height:14px"></div>
+
+  <div class="grille">
+    <div class="stats">
+      <div class="stat"><canvas class="tx" data-s="#NIVEAU#" data-c="g" data-p="1.4"></canvas><canvas id="vLvl"></canvas></div>
+      <div class="stat"><canvas class="tx" data-s="#XP#" data-c="g" data-p="1.4"></canvas><canvas id="vXp"></canvas><canvas id="gXp" style="margin-top:8px"></canvas></div>
+      <div class="stat"><canvas class="tx" data-s="# {groupe} RESEAUX #" data-c="g" data-p="1.4"></canvas><canvas id="vSeen"></canvas></div>
+      <div class="stat"><canvas class="tx" data-s="#SIGNAL#" data-c="g" data-p="1.4"></canvas><canvas id="vRssi"></canvas><canvas id="gRssi" style="margin-top:8px"></canvas></div>
+      <div class="stat"><canvas class="tx" data-s="# {battement} HUMEUR #" data-c="g" data-p="1.4"></canvas><div class="rowline"><canvas id="moodSign"></canvas><canvas id="vMood"></canvas></div></div>
+      <div class="stat"><canvas class="tx" data-s="#UPTIME#" data-c="g" data-p="1.4"></canvas><canvas id="vUp"></canvas></div>
+    </div>
+  </div>
+
+  <div id="phrasebox"><canvas id="vPhrase"></canvas></div>
+
+  <div class="sec"><canvas class="tx" data-s="# {yeux} CAPTURE AIR & HANDSHAKES #" data-c="g"></canvas></div>
+  <div class="counters">
+    <span class="dim">MGMT <b id="cMg">—</b></span>
+    <span class="dim">DATA <b id="cDt">—</b></span>
+    <span class="ep dim">EAPOL / HANDSHAKES <b id="cEp">0</b></span>
+    <span class="dim" id="cSpWrap" style="display:none;color:var(--o)">BRUIT ACTIF</span>
+  </div>
+  <table>
+    <thead><tr><th>#</th><th>BSSID (reseau cible)</th><th>RSSI</th><th>Taille</th></tr></thead>
+    <tbody id="hstab"><tr><td colspan="4" class="dim">AUCUN HANDSHAKE EN BUFFER — la carte en capture quand un appareil se connecte/deconnecte d'un reseaux. Laisse tourner (ou active BRUIT pour donner des raisons de se reconnecter).</td></tr></tbody>
+  </table>
+  <div class="rowline" style="margin-top:8px">
+    <button id="bExp" data-l="{E140} EXPORT .PCAP"></button>
+<div class="dim" id="cPipe" style="font-size:11px;margin-top:6px">PICK-UP : trames EAPOL capttees en direct ci-dessus - &#9889; sur une ligne Wi-Fi = forcer le handshake (deauth) de ce reseau - EXPORT : fichier .pcap dans le dossier PigeonGotchi - CASSAGE HORS-LIGNE : chaine hashcat en construction (prochain lot) ; la carte garde les handshakes en memoire.</div>
+    <span class="hint"># l'export ecrit handshakes_*.pcap dans le dossier PigeonGotchi — ensuite cassage hors-ligne (hashcat -m 2500). {E140} = DONNER. #</span>
+  </div>
+
+  <div style="height:16px"></div>
+  <div class="sec"><canvas class="tx" data-s="# {groupe} ACCES WiFi DETECTES #" data-c="g"></canvas></div>
+  <table>
+    <thead><tr><th>SSID</th><th>ADRESSE MAC</th><th>SIGNAL</th><th>Derniere vue</th></tr></thead>
+    <tbody id="aps"><tr><td colspan="4" class="dim">EN ATTENTE DE LA CARTE...</td></tr></tbody>
+  </table>
+
+  <div style="height:16px"></div>
+  <canvas class="tx" data-s="# {oreille} JOURNAL SERIE #" data-c="g"></canvas>
+  <div id="logbox" class="dim"></div>
+</div>
+
+<div class="etat">
+  <div class="rowline" style="justify-content:space-between">
+    <canvas id="etatTx"></canvas>
+    <canvas class="tx" data-s="{cercle}{pigeon}{studio:o} PIGEONS STUDIO" data-c="o" data-p="1.6"></canvas>
+  </div>
+</div>
+
+<script src="/kit/pigeons-da.js"></script>
+<script>
+const P = window.PIGEONS || null;
+const $ = (id) => document.getElementById(id);
+let lastSp = false;
+let simAps = [];
+let lastStatus = null;
+let lastTgt = '';
+let lastMg = -1;
+
+// codes des signes par humeur (MEANINGS du kit)
+const MOOD_SIGN = { excited:'E121', happy:'E16C', idle:'E122', bored:'E12C', sleepy:'E142' };
+
+function txt(id, s, col, p) { if (P) P.paintTx($(id), String(s == null ? '' : s), col || 'w', p || 1.8); }
+function toast(t, warn) { const m = $('msg'); m.textContent = t; m.className = warn ? 'o' : ''; m.style.opacity = 1; clearTimeout(toast._t); toast._t = setTimeout(() => m.style.opacity = 0, 5000); }
+
+function ago(sec) {
+  if (sec == null) return '--';
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 60) return sec + 'S';
+  if (sec < 3600) return Math.floor(sec / 60) + 'M';
+  return Math.floor(sec / 3600) + 'H' + Math.floor((sec % 3600) / 60);
+}
+
+function gauge(id, v, n, col) {
+  const cv = $(id), d = Math.max(1, devicePixelRatio), w = 150, h = 18;
+  cv.width = w * d; cv.height = h * d; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+  if (P) P.dgauge(g, 2, 4, n || 30, 4, Math.max(0, Math.min(1, v)), col || 'c');
+}
+
+function moodSign(code) {
+  const cv = $('moodSign'), d = Math.max(1, devicePixelRatio), s = 30;
+  cv.width = s * d; cv.height = s * d; cv.style.width = s + 'px'; cv.style.height = s + 'px';
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+  g.clearRect(0, 0, s, s);
+  if (P && code) P.signAt(g, code, 2, 2, s - 4, 'c');
+}
+
+async function tick() {
+  let d;
+  try { d = await (await fetch('/status')).json(); } catch (e) {
+    txt('etatTx', 'SERVEUR WEB INACCESSIBLE ?', 'o');
+    return;
+  }
+  const ok = d.status && d.age != null && d.age < 12;
+  txt('etatTx', ok ? `LIEE — CREATURE EN LINE (MAJ IL Y A ${d.age}S)` : 'CREATURE MUETTE — CARTE BRANCHEE/ALLUMEE ?', ok ? 'c' : 'o');
+  const s = d.status;
+  if (s) {
+    txt('vLvl', String(s.lvl), 'w', 3);
+    txt('vXp', `${s.xp} XP`, 'c', 1.8);
+    gauge('gXp', (s.xp - (s.base || 0)) / Math.max(s.need || 1, 1), 30, 'c');
+    txt('vSeen', String(s.seen), 'w', 2.4);
+    const hasRssi = s.rssi > -120;
+    txt('vRssi', hasRssi ? `${s.rssi} DBM` : '--', hasRssi ? 'w' : 'g', 2.2);
+    gauge('gRssi', hasRssi ? (s.rssi + 95) / 63 : 0, 30, hasRssi && s.rssi > -60 ? 'o' : 'c');
+    txt('vMood', (s.mood || '?').toUpperCase(), s.mood === 'bored' ? 'o' : 'w', 2);
+    moodSign(MOOD_SIGN[s.mood]);
+    txt('vUp', ago(s.up), 'g', 1.8);
+    txt('vPhrase', (s.line || '').toUpperCase(), 'o', 1.8);
+    // compteurs air + etat BRUIT
+    lastStatus = s;
+    $('cMg').textContent = s.mg != null ? s.mg : '—';
+    $('cDt').textContent = s.dt != null ? s.dt : '—';
+    $('cEp').textContent = s.ep != null ? s.ep : 0;
+    lastSp = !!s.sp;
+    $('bBruit').classList.toggle('on', lastSp);
+    $('cSpWrap').style.display = lastSp ? '' : 'none';
+    if (lastSp) $('cSpWrap').innerHTML = 'BRUIT ACTIF' + (s.tg && s.tg !== '-' ? ' &rarr; cible <b style="color:#72dec2">' + s.tg + '</b> (re-cliquer une ligne Wi-Fi = changer/liberer)' : ' - clique une ligne Wi-Fi pour cibler le BRUIT.');
+  } else {
+    txt('etatTx', 'EN ATTENTE — AUCUNE DONNEE DE LA CARTE', 'g');
+  }
+  const lg = $('logbox');
+  lg.textContent = (d.log || []).join('\n');
+  lg.scrollTop = lg.scrollHeight;
+}
+
+async function loadAps() {
+  let d;
+  const tb0 = $('aps');
+  try { d = await (await fetch('/aps')).json(); } catch (e) { if (tb0) tb0.innerHTML = '<tr><td colspan="4" class="dim">ERREUR RESEAU - recharge la page (Ctrl+R)</td></tr>'; return; }
+  const tb = $('aps');
+  if (!tb) return;
+  if (!d.aps || !d.aps.aps || !d.aps.aps.length) { tb.innerHTML = '<tr><td colspan="4" class="dim">EN ATTENTE DE LA CARTE... (liste vide cote serveur)</td></tr>'; return; }
+  const now = Date.now() / 1000;
+  const list = [...d.aps.aps].sort((a, b) => b.r - a.r);
+  simAps = list;
+  tb.innerHTML = '';
+  for (const ap of list) {
+    const v = Math.max(0, Math.min(1, (ap.r + 95) / 63));
+    const isTgt = ap.m === lastTgt;
+    const tr = document.createElement('tr');
+    tr.style.cursor = 'pointer';
+    tr.title = isTgt ? 're-cliquer = liberer la cible' : 'cliquer la ligne = CIBLER (le BRUIT spamme des variantes de ce nom) - le bouton eclair = forcer un handshake';
+    tr.innerHTML = `<td style="${isTgt ? 'color:#72dec2;font-weight:bold' : ''}">${(isTgt ? '&#9673; ' : '') + (ap.s || '(CACHE)').toUpperCase()}</td>` +
+      `<td class="dim">${ap.m}</td>` +
+      `<td class="sig-cell"><canvas></canvas> ${ap.r} DBM</td>` +
+      `<td class="dim">${ago(now - ap.a)} <span data-fhs="1" title="forcer le handshake (deauth) sur ce reseau" style="cursor:pointer;color:#ffb545;margin-left:6px">&#9889;</span></td>`;
+    tr.onclick = () => { if (lastTgt === ap.m) { lastTgt = ''; cmd('TGTOFF', null, 'cible liberee'); } else { lastTgt = ap.m; cmd('TGT:' + ap.m, null, 'cible Wi-Fi -> ' + (ap.s || '(CACHE)')); } loadAps(); };
+    const fsp = tr.querySelector('[data-fhs]');
+    if (fsp) fsp.onclick = (ev) => { ev.stopPropagation(); if (!ap.c) { toast('canal inconnu pour ce reseau - resanne d\'abord', true); return; } cmd('FHS:' + ap.m + ':' + ap.c, null, 'FHS force sur ' + (ap.s || '(CACHE)') + ' -> handshakes attendus en capture'); };
+    tb.appendChild(tr);
+    const cv = tr.querySelector('canvas'), dpr = Math.max(1, devicePixelRatio), w = 64, h = 12;
+    cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (P) P.dgauge(g, 1, 2, 14, 3, v, v >= 0.6 ? 'c' : v >= 0.3 ? 'w' : 'g');
+  }
+}
+
+async function loadHs() {
+  let d;
+  try { d = await (await fetch('/hs')).json(); } catch (e) { return; }
+  const tb = $('hstab');
+  if (!d.frames || !d.frames.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="dim">AUCUN HANDSHAKE EN BUFFER — la carte en capture quand un appareil se connecte/deconnecte d\'un reseaux. Laisse tourner (ou active BRUIT).</td></tr>';
+    return;
+  }
+  tb.innerHTML = '';
+  for (const f of d.frames) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${f.i}</td><td>${f.bssid}</td><td class="dim">${f.rssi} DBM</td><td class="dim">${f.size} O</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+async function cmd(c, btn, label) {
+  try {
+    const r = await fetch('/cmd?c=' + c);
+    const j = await r.json();
+    if (!j || !j.ok) throw new Error('refus');
+    toast((label || ('commande ' + c)) + ' -> envoyee a la carte');
+  } catch (e) { toast('envoi KO - carte ou soft joignable ?', true); return; }
+}
+
+$('bScan').onclick = () => { cmd('SCAN', $('bScan'), 'scan WiFi force'); setTimeout(loadAps, 3000); };
+$('p0').onclick = () => cmd('PAGE0', null, 'ecran carte -> page CREATURE');
+$('p1').onclick = () => cmd('PAGE1', null, 'ecran carte -> page LISTE des acces');
+$('p2').onclick = () => cmd('PAGE2', null, 'ecran carte -> page CAPTURE AIR');
+$('p3').onclick = () => cmd('PAGE3', null, 'ecran carte -> page ETAT');
+$('bSave').onclick = () => cmd('SAVE', $('bSave'), 'progression sauvegardee');
+$('bPing').onclick = () => cmd('PING', $('bPing'), 'test de liaison');
+$('bBruit').onclick = () => {
+  const on = !lastSp;
+  cmd(on ? 'SPMON' : 'SPMOFF', null, on ? 'BRUIT active (spam AP poetiques + BLE) - a toi de l arreter' : 'BRUIT arrete', $('bBruit'));
+  $('bBruit').classList.toggle('on', on);
+};
+$('bExp').onclick = async () => {
+  toast('export en cours...');
+  try {
+    const r = await (await fetch('/hs/export')).json();
+    if (r.ok) toast(`EXPORT OK : ${r.file} (${r.count} handshakes) — dans le dossier PigeonGotchi. Cassage : hashcat -m 2500`, false);
+    else toast('export KO : ' + (r.error || '?'), true);
+  } catch (e) { toast('export KO', true); }
+};
+$('bReset').onclick = () => { if (confirm("REMETTRE LA CREATURE A ZERO ?")) cmd('RESET', $('bReset'), 'creature reinitialisee'); };
+
+
+
+tick(); setInterval(tick, 2000);
+loadAps(); loadHs(); setInterval(loadAps, 6000); setInterval(loadHs, 7000);
+</script>
+</body>
+</html>

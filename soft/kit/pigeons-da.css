@@ -1,0 +1,89 @@
+/* ==========================================================================
+   PIGEONS STUDIO — DA « Orca en tirets » : jetons + composants de base
+   À coupler avec kit/pigeons-da.js (le texte visible est dessiné en tirets
+   dans des <canvas class="tx">, les boutons via data-l).
+   ========================================================================== */
+@font-face { font-family: 'Pigeons5x7'; src: url('../fonts/pigeons5x7.ttf') format('truetype'); }
+@font-face { font-family: 'Pigeons5x7 Tirets'; src: url('../fonts/pigeons5x7-tirets.ttf') format('truetype'); }
+@font-face { font-family: 'GlyphsAsSimt'; src: url('../fonts/GlyphsAsSimt-Regular.ttf') format('truetype'); }
+
+:root {
+  /* palette d'Orca */
+  --w: #ffffff;      /* texte */
+  --c: #72dec2;      /* actif, signes */
+  --o: #ffb545;      /* curseur, sujet, Pigeons Studio */
+  --g: #7a7a7a;      /* commentaires */
+  --gl: #a3a3a3;     /* commentaires à lire (aide, vidéo) */
+  --k: #000000;      /* fond : noir pur */
+  --dot: #3a3a3a;    /* points de la grille */
+  --plus: #6a6a6a;   /* « + » tous les 8 */
+  --line: #2a2a2a;   /* séparateurs en tirets */
+  --gold: #ffb545;   /* le pigeon d'or : l'orange, en métal en 3D (metalness .85) */
+  /* trait */
+  --dash: 1.5px dashed;
+  --pix: 2px;        /* taille d'un pixel de police dans l'interface */
+  /* texte de secours (champs de saisie, longs textes) */
+  --mono: 'Pigeons5x7', ui-monospace, Consolas, monospace;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--k); color: var(--w); font: 12px var(--mono); }
+::selection { background: var(--c); color: var(--k); }
+
+/* texte en tirets */
+canvas.tx, canvas.ar { display: block; pointer-events: none; }
+.inline canvas.tx { display: inline-block; vertical-align: middle; }
+
+/* fond « grille d'Orca » (points) pour un panneau */
+.grille {
+  background-image: radial-gradient(circle, var(--dot) 0.8px, transparent 1.2px);
+  background-size: 12px 16px;
+}
+
+/* panneau : séparé par un trait en tirets, jamais de bordure néon */
+.panneau { padding: 14px 14px 40px; border-left: 2px dashed var(--line); overflow-y: auto; }
+.carte { border: var(--dash) #333; padding: 8px; margin: 8px 0; background: var(--k); }
+.carte.off { opacity: .45; }
+.sec { margin: 16px 0 8px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.kv { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+hr { border: 0; border-top: 2px dashed var(--line); margin: 14px 0; }
+
+/* boutons : case en pointillés ; actif = BLOC CYAN INVERSÉ (lettres noires) */
+button { background: var(--k); color: var(--w); border: var(--dash) var(--g); padding: 7px 9px;
+  cursor: pointer; line-height: 0; border-radius: 0; font: inherit; }
+button:hover { border-color: var(--w); }
+button:focus-visible { outline: 2px solid var(--o); outline-offset: 2px; }
+button.on { background: var(--c); border: 1.5px solid var(--c); }
+button.mini { padding: 5px 6px; }
+button.on.o { background: var(--o); border-color: var(--o); }   /* variante : sujet / alerte */
+button:disabled { opacity: .35; cursor: default; }
+
+/* curseurs : rail en points, poignée = curseur orange plein d'Orca */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; background: transparent; margin: 4px 0 0; }
+input[type=range]::-webkit-slider-runnable-track { height: 2px;
+  background-image: linear-gradient(90deg, var(--g) 50%, transparent 50%); background-size: 6px 2px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 16px; margin-top: -7px; background: var(--o); border: 0; }
+input[type=range]::-moz-range-track { height: 2px; background-image: linear-gradient(90deg, var(--g) 50%, transparent 50%); background-size: 6px 2px; }
+input[type=range]::-moz-range-thumb { width: 11px; height: 16px; background: var(--o); border: 0; border-radius: 0; }
+
+/* champs : soulignés en tirets, curseur orange */
+input[type=text], input:not([type]), textarea, select {
+  background: var(--k); color: var(--w); border: 0; border-bottom: var(--dash) var(--g);
+  font: 14px var(--mono); padding: 6px 2px; caret-color: var(--o); border-radius: 0; outline: none;
+}
+input[type=text]:focus, textarea:focus, select:focus { border-bottom-color: var(--c); }
+
+/* barre d'état d'Orca, en bas */
+.etat { position: fixed; left: 0; right: 0; bottom: 0; padding: 6px 12px; background: var(--k);
+  border-top: 2px dashed var(--line); display: flex; flex-direction: column; gap: 4px; }
+
+/* curseur de souris : le pigeon d'or (fournir assets/curseur_pigeon.png si dispo) */
+.pigeon-cursor { cursor: url('../assets/curseur_pigeon.png') 9 6, auto; }
+
+/* barres de défilement discrètes */
+* { scrollbar-width: thin; scrollbar-color: var(--dot) transparent; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--dot); }
+
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
